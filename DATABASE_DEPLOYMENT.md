@@ -64,10 +64,16 @@ https://github.com/OHDSI/CommonDataModel/tree/main/inst/ddl/5.3/postgresql
 
 ### 4. Подставить имя схемы в DDL (или `search_path`)
 
-- **Статус:** ожидание
+- **Статус:** выполнено
 
-В DDL замените плейсхолдер `@cdmDatabaseSchema` на `trn`  
-**или** перед запуском задайте:
+В файлах `sql/ddl/` плейсхолдер уже заменён на схему `trn` (например `CREATE TABLE trn.person`).
+
+> **Важно:** заменяйте `@cdmDatabaseSchema` на `trn` **без** символа `@`.  
+> Неверно: `@trn` → Postgres выдаёт `syntax error at or near "@"`.  
+> Верно: `trn` → объекты вида `trn.person`.  
+> Неудачная попытка: подставили `@trn` вместо `trn`; DDL из‑за этого не выполнился.
+
+Альтернатива без квалификации схемы — перед запуском:
 
 ```sql
 SET search_path TO trn;
@@ -79,7 +85,7 @@ SET search_path TO trn;
 
 - **Статус:** ожидание
 
-Из корня репозитория CDMV:
+DDL ещё не выполнен успешно (шаг 4 был с ошибкой `@trn`). После исправления файлов перезапустите из корня репозитория CDMV:
 
 ```bash
 psql -d ohdsi -f sql/ddl/OMOPCDM_postgresql_5.3_ddl.sql
