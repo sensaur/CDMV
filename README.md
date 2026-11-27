@@ -17,6 +17,11 @@
 | `scripts/` | Вспомогательные Python-скрипты |
 | `.venv/` | Локальное виртуальное окружение Python |
 
+## What fills `trn`
+
+- **SynPUF** (`load_synpuf.py`): clinical tables + `drug_strength`; other CDM tables stay empty.
+- **Athena** (`load_vocab.py`): vocab tables; skips `drug_strength` by default (already from SynPUF). Details: [`DATABASE_DEPLOYMENT.md`](DATABASE_DEPLOYMENT.md) §§9–10, 14.
+
 ## SynPUF load: column mapping
 
 SynPUF CSV headers ≠ full OMOP CDM 5.3 table defs (missing newer columns and/or different order). Plain `\copy … CSV HEADER` without a column list fails on that mismatch.

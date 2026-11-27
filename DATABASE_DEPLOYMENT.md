@@ -191,6 +191,8 @@ cd data/cmsdesynpuf1k && bunzip2 -k CDM_PERSON.csv.bz2
 | provider | 905 492 |
 | visit_occurrence | 4 785 453 |
 
+**Что заполняет `load_synpuf.py`:** `care_site`, `condition_era`, `condition_occurrence`, `death`, `device_exposure`, `drug_era`, `drug_exposure`, `drug_strength` (из SynPUF CSV), `location`, `measurement`, `observation`, `observation_period`, `payer_plan_period`, `person`, `procedure_occurrence`, `provider`, `visit_occurrence`. Остальные CDM-таблицы остаются пустыми.
+
 **Важно — маппинг колонок:** заголовки SynPUF CSV часто **не совпадают** с полным DDL CDM 5.3 (лишние/отсутствующие поля или другой порядок). `\copy table FROM ... CSV HEADER` **игнорирует имена** в header и кладёт поля **по позиции** — при расхождении это даёт «column … does not exist» или type errors (дата в `*_concept_id`, код в `visit_detail_id`).
 
 Скрипт для каждого CSV:
@@ -281,6 +283,8 @@ psql -d ohdsi -c "\copy trn.person (person_id, gender_concept_id, year_of_birth,
 - **Статус:** ожидание ← **следующий шаг**
 
 Скрипт `scripts/load_vocab.py` грузит Athena TSV в схему `trn` через `psql \copy` (без лишних Python-зависимостей), с логом в stdout и `logs/load_vocab_YYYYMMDD_HHMMSS.log`.
+
+**Что заполняет `load_vocab.py`:** `concept`, `concept_relationship`, `concept_ancestor`, `concept_class`, `concept_synonym`, `domain`, `relationship`, `vocabulary`. По умолчанию **не** грузит `drug_strength` (уже из SynPUF). Smoke-test мог заранее заполнить мелкие таблицы (`vocabulary` / `domain` / `concept_class` / `relationship`).
 
 **Формат `\copy` (Athena-standard):**
 
