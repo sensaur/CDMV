@@ -338,6 +338,20 @@ SET search_path TO trn;
 
 (Постоянный default schema — по желанию, см. [HOW_TO_QUERY_THE_CDM.md](HOW_TO_QUERY_THE_CDM.md).)
 
+### (Опционально) DBeaver: `permission denied for schema trn`
+
+- **Статус:** ожидание ← troubleshooting при необходимости
+
+**Причина:** схему создал/загрузил OS-пользователь; DBeaver подключился как `postgres`.
+
+**Исправление** (выдать права роли `postgres`):
+
+```bash
+psql -d ohdsi -c "GRANT USAGE ON SCHEMA trn TO postgres; GRANT SELECT ON ALL TABLES IN SCHEMA trn TO postgres; ALTER DEFAULT PRIVILEGES IN SCHEMA trn GRANT SELECT ON TABLES TO postgres;"
+```
+
+Либо подключитесь в DBeaver тем же OS-пользователем, который создал схему.
+
 ### 16. Проверка: `COUNT(*)` по `person`
 
 - **Статус:** ожидание
