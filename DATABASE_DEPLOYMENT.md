@@ -165,9 +165,18 @@ cd data/cmsdesynpuf1k && bunzip2 -k CDM_PERSON.csv.bz2
 
 ### 9–10. Загрузить клинические CSV (`scripts/load_synpuf.py`)
 
-- **Статус:** в процессе ← **ожидает запуска пользователем**
+- **Статус:** в процессе ← **перезапуск после фикса маппинга колонок**
 
 Скачивание и распаковка (**шаги 7–8**) уже **выполнены**. Дальше — загрузка всех `*.csv` из `data/cmsdesynpuf100k/` в схему `trn` через скрипт (внутри — `psql \copy`, без лишних Python-зависимостей).
+
+**Важно — маппинг колонок:** заголовки SynPUF CSV часто **не совпадают** с полным DDL CDM 5.3 (лишние/отсутствующие поля или другой порядок). `\copy table FROM ... CSV HEADER` **игнорирует имена** в header и кладёт поля **по позиции** — при расхождении это даёт «column … does not exist» или type errors (дата в `*_concept_id`, код в `visit_detail_id`).
+
+Скрипт для каждого CSV:
+1. читает header;
+2. пересекает его с колонками `trn.<table>` (`information_schema`);
+3. выполняет `\copy trn.table (col1, col2, …) FROM … CSV HEADER` только по совпавшим колонкам **в порядке CSV**;
+4. логирует skipped CSV-колонки и table-колонки, оставшиеся NULL;
+5. если в CSV есть лишние колонки (нет в таблице) — грузит через TEMP-таблицу и `INSERT … SELECT` только overlapping columns.
 
 Из корня репозитория CDMV:
 
@@ -177,6 +186,9 @@ python3 scripts/load_synpuf.py
 
 # чистая перезагрузка (TRUNCATE перед каждой таблицей)
 python3 scripts/load_synpuf.py --truncate
+
+# только ранее упавшие таблицы
+python3 scripts/load_synpuf.py --truncate --tables condition_occurrence,device_exposure,drug_era,drug_exposure,measurement,observation,payer_plan_period,procedure_occurrence
 
 # остановиться на первой ошибке
 python3 scripts/load_synpuf.py --fail-fast
@@ -189,17 +201,29 @@ python3 scripts/load_synpuf.py --data-dir data/cmsdesynpuf1k --dbname ohdsi --sc
 
 - По умолчанию: БД `ohdsi`, схема `trn`, каталог `data/cmsdesynpuf100k`
 - Для каждого `*.csv` (не `.gz`) stem файла → таблица (`person.csv` → `trn.person`); нет таблицы — `SKIP` в логе
+- `--tables a,b,c` — загрузить только указанные таблицы
 - Без `--truncate`: если таблица непустая — предупреждение (данные допишутся / APPEND)
 - При ошибке: текст в логе; по умолчанию продолжает со следующей таблицы (`--fail-fast` — стоп)
 - Каталог `logs/` в `.gitignore`
+- `drug_strength` в наборе SynPUF часто дублирует vocab-таблицу; если уже загрузилась — оставляем как есть
 
-Вручную одной таблицей (если нужно):
+Вручную одной таблицей **с явным списком колонок** (если нужно):
 
 ```bash
-psql -d ohdsi -c "\copy trn.person FROM 'data/cmsdesynpuf100k/person.csv' CSV HEADER"
+# НЕ безопасно без списка колонок, если header ≠ DDL:
+# psql -d ohdsi -c "\copy trn.person FROM 'data/cmsdesynpuf100k/person.csv' CSV HEADER"
+
+# Предпочтительно — как делает скрипт (пример):
+psql -d ohdsi -c "\copy trn.person (person_id, gender_concept_id, year_of_birth, ...) FROM 'data/cmsdesynpuf100k/person.csv' CSV HEADER"
 ```
 
-**Сейчас:** запустите `python3 scripts/load_synpuf.py` (или с `--truncate`) и сообщите итог из summary / лог-файла.
+**Сейчас:** перезапустите загрузку после фикса:
+
+```bash
+python3 scripts/load_synpuf.py --truncate
+# или только failed:
+python3 scripts/load_synpuf.py --truncate --tables condition_occurrence,device_exposure,drug_era,drug_exposure,measurement,observation,payer_plan_period,procedure_occurrence
+```
 
 ### 11. Зарегистрироваться на Athena
 
