@@ -2,7 +2,7 @@
 
 Репозиторий для пошагового развёртывания базы данных **OMOP CDM** на **PostgreSQL** в рамках курса EHDEN Academy / OHDSI.
 
-Обзор курса: см. [`ABOUT_COURSE.md`](ABOUT_COURSE.md). Онлайн-ресурсы: [`ONLINE_RESOURCES.md`](ONLINE_RESOURCES.md).
+Обзор курса: см. [`ABOUT_COURSE.md`](ABOUT_COURSE.md). Онлайн-ресурсы: [`ONLINE_RESOURCES.md`](ONLINE_RESOURCES.md). Как запрашивать CDM: [`HOW_TO_QUERY_THE_CDM.md`](HOW_TO_QUERY_THE_CDM.md).
 
 ## Структура
 
@@ -10,6 +10,7 @@
 |------|------------|
 | `ABOUT_COURSE.md` | Описание курса EHDEN/OHDSI |
 | `ONLINE_RESOURCES.md` | Ссылки на внешние материалы курса |
+| `HOW_TO_QUERY_THE_CDM.md` | Как запрашивать CDM (схемы, примеры SQL) |
 | `sql/` | SQL-скрипты пошагового развёртывания CDM |
 | `scripts/` | Вспомогательные Python-скрипты |
 | `.venv/` | Локальное виртуальное окружение Python |
