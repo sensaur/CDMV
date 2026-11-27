@@ -17,6 +17,12 @@
 | `scripts/` | Вспомогательные Python-скрипты |
 | `.venv/` | Локальное виртуальное окружение Python |
 
+## SynPUF load: column mapping
+
+SynPUF CSV headers ≠ full OMOP CDM 5.3 table defs (missing newer columns and/or different order). Plain `\copy … CSV HEADER` without a column list fails on that mismatch.
+
+`scripts/load_synpuf.py` intersects CSV header with the target table and `\copy`s only matching columns (explicit list). Affected: `condition_occurrence`, `device_exposure`, `drug_era`, `drug_exposure`, `measurement`, `observation`, `payer_plan_period`, `procedure_occurrence`.
+
 ## Окружение Python
 
 ```bash
