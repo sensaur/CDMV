@@ -28,7 +28,7 @@ SELECT * FROM trn.concept WHERE concept_id = 313217;
 
 ### 1. Создать базу `ohdsi`
 
-- **Статус:** ожидание
+- **Статус:** выполнено
 
 ```bash
 psql -d postgres -c "CREATE DATABASE ohdsi;"
@@ -36,7 +36,7 @@ psql -d postgres -c "CREATE DATABASE ohdsi;"
 
 ### 2. Создать схему `trn`
 
-- **Статус:** ожидание
+- **Статус:** выполнено
 
 ```bash
 psql -d ohdsi -c "CREATE SCHEMA trn;"
@@ -46,12 +46,21 @@ psql -d ohdsi -c "CREATE SCHEMA trn;"
 
 ### 3. Скачать DDL OMOP CDM v5.3 для PostgreSQL
 
-- **Статус:** ожидание
+- **Статус:** выполнено
 
-Исходники:  
+**DDL** = Data Definition Language (SQL, который создаёт таблицы и другие объекты схемы).
+
+Исходники (upstream):  
 https://github.com/OHDSI/CommonDataModel/tree/main/inst/ddl/5.3/postgresql  
 
-Нужен как минимум `OMOPCDM_postgresql_5.3_ddl.sql` (таблицы). Файлы индексов/constraints оставьте на шаги **после** загрузки данных.
+Локально в репозитории курса: `sql/ddl/` (относительно корня CDMV):
+
+- `sql/ddl/OMOPCDM_postgresql_5.3_ddl.sql` — таблицы (нужен сейчас)
+- `sql/ddl/OMOPCDM_postgresql_5.3_primary_keys.sql`
+- `sql/ddl/OMOPCDM_postgresql_5.3_constraints.sql`
+- `sql/ddl/OMOPCDM_postgresql_5.3_indices.sql`
+
+Файлы индексов/PK/constraints оставьте на шаги **после** загрузки данных.
 
 ### 4. Подставить имя схемы в DDL (или `search_path`)
 
@@ -70,11 +79,13 @@ SET search_path TO trn;
 
 - **Статус:** ожидание
 
+Из корня репозитория CDMV:
+
 ```bash
-psql -d ohdsi -f OMOPCDM_postgresql_5.3_ddl.sql
+psql -d ohdsi -f sql/ddl/OMOPCDM_postgresql_5.3_ddl.sql
 ```
 
-Индексы и PK **не** создавайте сейчас — это шаги 20–21 после `\copy`.
+Индексы и PK **не** создавайте сейчас — это шаги 19–20 после `\copy`.
 
 ### 6. Создать каталог для CSV
 
