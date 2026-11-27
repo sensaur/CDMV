@@ -243,7 +243,7 @@ psql -d ohdsi -c "\copy trn.person (person_id, gender_concept_id, year_of_birth,
 
 ### 11. Зарегистрироваться на Athena
 
-- **Статус:** ожидание ← **следующий блок**
+- **Статус:** выполнено
 
 Клинические CSV **не содержат** полный `CONCEPT` / `CONCEPT_RELATIONSHIP`.  
 Регистрация: [athena.ohdsi.org](https://athena.ohdsi.org/). Стандартные vocabularies — бесплатно; часть (например CPT4) требует лицензии / UMLS API key для описаний.
@@ -252,27 +252,79 @@ psql -d ohdsi -c "\copy trn.person (person_id, gender_concept_id, year_of_birth,
 
 ### 12. Скачать нужные vocabularies с Athena
 
-- **Статус:** ожидание
+- **Статус:** выполнено
 
-Выберите и скачайте пакет словарей (стандартный набор для запросов курса к `concept` и связям). Сохраните архив рядом с данными, например в `data/vocab/` (тоже под `data/`, не коммитится).
+Пакет словарей скачан и лежит в `data/vocab/` (под `data/`, не коммитится).
 
 ### 13. Распаковать TSV словарей
 
-- **Статус:** ожидание
+- **Статус:** выполнено
 
-Распакуйте файлы vocabulary (обычно TSV: `CONCEPT.csv`, `CONCEPT_RELATIONSHIP.csv`, и т.д. — имена как в выгрузке Athena).
+Файлы Athena уже распакованы в `data/vocab/`. Имена вида `CONCEPT.csv`, но формат — **TSV** (таб-разделитель, первая строка — header). Типичный набор:
 
-### 14. Загрузить vocab-таблицы через `\copy` (TSV)
+| Файл | → `trn.*` |
+|------|-----------|
+| `CONCEPT.csv` | `concept` |
+| `CONCEPT_RELATIONSHIP.csv` | `concept_relationship` |
+| `CONCEPT_ANCESTOR.csv` | `concept_ancestor` |
+| `CONCEPT_CLASS.csv` | `concept_class` |
+| `CONCEPT_SYNONYM.csv` | `concept_synonym` |
+| `DOMAIN.csv` | `domain` |
+| `RELATIONSHIP.csv` | `relationship` |
+| `VOCABULARY.csv` | `vocabulary` |
+| `DRUG_STRENGTH.csv` | `drug_strength` (см. защиту ниже) |
 
-- **Статус:** ожидание
+Лишние файлы выгрузки (`CONCEPT_CPT4.csv`, `*_METADATA.csv`, `PACK_CONTENT.csv`, `cpt4.jar`, …) скрипт загрузки **пропускает** (`SKIP`). CPT4-описания при необходимости подмешиваются в `CONCEPT.csv` утилитой Athena (`cpt.sh` / `cpt.bat` + UMLS API key) **до** загрузки.
 
-Пример формата:
+### 14. Загрузить vocab-таблицы (`scripts/load_vocab.py`)
 
-```bash
-psql -d ohdsi -c "\copy trn.concept FROM 'data/vocab/CONCEPT.csv' DELIMITER E'\t' CSV HEADER"
+- **Статус:** ожидание ← **следующий шаг**
+
+Скрипт `scripts/load_vocab.py` грузит Athena TSV в схему `trn` через `psql \copy` (без лишних Python-зависимостей), с логом в stdout и `logs/load_vocab_YYYYMMDD_HHMMSS.log`.
+
+**Формат `\copy` (Athena-standard):**
+
+```text
+\copy trn.<table> (col1, …) FROM '…' WITH (FORMAT csv, DELIMITER E'\t', HEADER true, QUOTE E'\b')
 ```
 
-Повторите для остальных vocab-таблиц той же схемы (`concept_relationship`, `vocabulary`, `domain`, `concept_class`, … — по составу вашей выгрузки).
+`QUOTE E'\b'` нужен, потому что дампы Athena **не** квотируют поля, а в `concept_name` / synonym бывают литеральные `"`.
+
+**Важно — `drug_strength`:** в шаге 9–10 уже загружено **2 430 381** строк из SynPUF clinical CSV. По умолчанию скрипт **не** перезаписывает эту таблицу из Athena: если `trn.drug_strength` непустая — `SKIP` с пояснением в логе. Загрузка Athena `DRUG_STRENGTH.csv` только если таблица пустая, либо с `--truncate-vocab` (TRUNCATE + reload) / `--force-drug-strength` (APPEND).
+
+Из корня репозитория CDMV:
+
+```bash
+# все mapped Athena-файлы → trn.*; drug_strength SKIP если уже заполнена SynPUF
+python3 scripts/load_vocab.py
+
+# чистая перезагрузка vocab-таблиц (drug_strength по-прежнему защищена)
+python3 scripts/load_vocab.py --truncate
+
+# перезаписать и drug_strength из Athena (осторожно: сотрёт SynPUF-версию)
+python3 scripts/load_vocab.py --truncate --truncate-vocab
+
+# только выбранные таблицы
+python3 scripts/load_vocab.py --truncate --tables concept,concept_relationship,vocabulary
+
+# остановиться на первой ошибке
+python3 scripts/load_vocab.py --fail-fast
+```
+
+Поведение:
+
+- По умолчанию: БД `ohdsi`, схема `trn`, каталог `data/vocab`
+- Маппинг: stem файла → таблица (`CONCEPT.csv` → `trn.concept`); неизвестные файлы — `SKIP`
+- Header ∩ колонки DDL; `\copy` только по совпавшим колонкам (как в `load_synpuf.py`)
+- `--truncate` — TRUNCATE vocab-таблиц **кроме** `drug_strength` (нужен `--truncate-vocab` или `--truncate` + `--force-drug-strength`)
+- Даты Athena вида `YYYYMMDD` Postgres принимает в `date`-колонки как есть
+- Большие файлы (`CONCEPT_RELATIONSHIP` ≈ 2 GB, `CONCEPT_ANCESTOR` ≈ 1,6 GB) грузятся долго — это нормально
+
+Вручную одной таблицей (эквивалент скрипта):
+
+```bash
+psql -d ohdsi -c "\copy trn.concept FROM 'data/vocab/CONCEPT.csv' WITH (FORMAT csv, DELIMITER E'\t', HEADER true, QUOTE E'\b')"
+```
 
 ### 15. (Опционально) Проверить `search_path` для сессии
 
