@@ -19,10 +19,12 @@ SELECT * FROM concept WHERE concept_id = 313217;
 Instead, the query should be more explicit by referencing the schema which we intend to query, for example:
 
 ```sql
-SELECT * FROM cmsdesynpuf100kpostgres.concept WHERE concept_id = 313217;
+SELECT * FROM trn.concept WHERE concept_id = 313217;
 ```
 
-This command queries the concept table in the cmsdesynpuf100kpostgres schema and should not elicit the error.
+This command queries the concept table in the `trn` schema and should not elicit the error.
+
+> **Note:** The course / OHDSI-in-a-Box originally used schema `cmsdesynpuf100kpostgres`. Locally in this repo we use the short name `trn` (training).
 
 In the Linux version of OHDSI-in-a-Box using SQL Workbench we can get a list of the schemas by selecting Tools > Database Explorer. On the top of the page that opens the schema names can be found in a drop down menu.
 

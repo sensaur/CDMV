@@ -2,10 +2,12 @@
 
 Живой чеклист рекомендуемого пути: **DDL CDM 5.3 + публичные CSV DeSynPUF + словари Athena** на уже установленном локальном PostgreSQL. Шаги выполняете вручную и сообщаете результат — статусы обновляем по ходу.
 
-**Цель:** схема вроде `cmsdesynpuf100kpostgres`, чтобы гонять запросы курса, например:
+> **Имя схемы:** локально используем короткую схему `trn` (training). В материалах курса / OHDSI-in-a-Box схема называлась `cmsdesynpuf100kpostgres`.
+
+**Цель:** схема `trn`, чтобы гонять запросы курса, например:
 
 ```sql
-SELECT * FROM cmsdesynpuf100kpostgres.concept WHERE concept_id = 313217;
+SELECT * FROM trn.concept WHERE concept_id = 313217;
 ```
 
 Для учёбы можно начать с набора **1k** (`cmsdesynpuf1k`) вместо **100k** — меньше диск и время. Версия CDM: **5.3.x** (как в OHDSI-in-a-Box); индексы/PK — **после** загрузки данных.
@@ -32,12 +34,12 @@ SELECT * FROM cmsdesynpuf100kpostgres.concept WHERE concept_id = 313217;
 psql -d postgres -c "CREATE DATABASE ohdsi;"
 ```
 
-### 2. Создать схему `cmsdesynpuf100kpostgres`
+### 2. Создать схему `trn`
 
 - **Статус:** ожидание
 
 ```bash
-psql -d ohdsi -c "CREATE SCHEMA cmsdesynpuf100kpostgres;"
+psql -d ohdsi -c "CREATE SCHEMA trn;"
 ```
 
 (Для набора 1k можно назвать схему иначе — главное согласовать имя со всеми последующими шагами.)
@@ -55,11 +57,11 @@ https://github.com/OHDSI/CommonDataModel/tree/main/inst/ddl/5.3/postgresql
 
 - **Статус:** ожидание
 
-В DDL замените плейсхолдер `@cdmDatabaseSchema` на `cmsdesynpuf100kpostgres`  
+В DDL замените плейсхолдер `@cdmDatabaseSchema` на `trn`  
 **или** перед запуском задайте:
 
 ```sql
-SET search_path TO cmsdesynpuf100kpostgres;
+SET search_path TO trn;
 ```
 
 и убедитесь, что объекты создаются в нужной схеме.
@@ -118,7 +120,7 @@ gunzip -k person.csv.gz
 - **Статус:** ожидание
 
 ```bash
-psql -d ohdsi -c "\copy cmsdesynpuf100kpostgres.person FROM '~/omop-data/cmsdesynpuf100k/person.csv' CSV HEADER"
+psql -d ohdsi -c "\copy trn.person FROM '~/omop-data/cmsdesynpuf100k/person.csv' CSV HEADER"
 ```
 
 ### 10. Загрузить остальные клинические таблицы через `\copy`
@@ -156,7 +158,7 @@ psql -d ohdsi -c "\copy cmsdesynpuf100kpostgres.person FROM '~/omop-data/cmsdesy
 Пример формата:
 
 ```bash
-psql -d ohdsi -c "\copy cmsdesynpuf100kpostgres.concept FROM '~/omop-data/vocab/CONCEPT.csv' DELIMITER E'\t' CSV HEADER"
+psql -d ohdsi -c "\copy trn.concept FROM '~/omop-data/vocab/CONCEPT.csv' DELIMITER E'\t' CSV HEADER"
 ```
 
 Повторите для остальных vocab-таблиц той же схемы (`concept_relationship`, `vocabulary`, `domain`, `concept_class`, … — по составу вашей выгрузки).
@@ -168,7 +170,7 @@ psql -d ohdsi -c "\copy cmsdesynpuf100kpostgres.concept FROM '~/omop-data/vocab/
 Чтобы не писать схему в каждом запросе:
 
 ```sql
-SET search_path TO cmsdesynpuf100kpostgres;
+SET search_path TO trn;
 ```
 
 (Постоянный default schema — по желанию, см. [HOW_TO_QUERY_THE_CDM.md](HOW_TO_QUERY_THE_CDM.md).)
@@ -178,7 +180,7 @@ SET search_path TO cmsdesynpuf100kpostgres;
 - **Статус:** ожидание
 
 ```sql
-SET search_path TO cmsdesynpuf100kpostgres;
+SET search_path TO trn;
 SELECT COUNT(*) FROM person;
 ```
 
@@ -189,7 +191,7 @@ SELECT COUNT(*) FROM person;
 ```sql
 SELECT * FROM concept WHERE concept_id = 313217;
 -- или явно:
-SELECT * FROM cmsdesynpuf100kpostgres.concept WHERE concept_id = 313217;
+SELECT * FROM trn.concept WHERE concept_id = 313217;
 ```
 
 ### 18. (Опционально) Прогнать SQL из Tutorial-CDM / Query Library
