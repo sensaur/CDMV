@@ -93,7 +93,7 @@ psql -d ohdsi -f sql/ddl/OMOPCDM_postgresql_5.3_ddl.sql
 
 Индексы и PK **не** создавайте сейчас — это шаги 19–20 после загрузки данных (статус там по-прежнему `ожидание`).
 
-**Следующий шаг:** → **11–14** (словари Athena), затем **19–20** (PK / constraints / индексы).
+**Следующий шаг:** → догрузить **`concept_ancestor`** (шаг **14**, диск), затем **19–20** (PK / constraints / индексы).
 
 ### 6. Каталог для CSV (внутри репозитория)
 
@@ -241,7 +241,7 @@ python3 scripts/load_synpuf.py --data-dir data/cmsdesynpuf1k --dbname ohdsi --sc
 psql -d ohdsi -c "\copy trn.person (person_id, gender_concept_id, year_of_birth, ...) FROM 'data/cmsdesynpuf100k/person.csv' CSV HEADER"
 ```
 
-**Следующий шаг:** → **11–14** (Athena vocabularies), затем **19–20** (PK / constraints / индексы). Опциональные проверки: **15–18**.
+**Следующий шаг:** → догрузить **`concept_ancestor`** (шаг **14**, после освобождения диска), затем **19–20** (PK / constraints / индексы). Опциональные проверки: **15–18**.
 
 ### 11. Зарегистрироваться на Athena
 
@@ -280,9 +280,28 @@ psql -d ohdsi -c "\copy trn.person (person_id, gender_concept_id, year_of_birth,
 
 ### 14. Загрузить vocab-таблицы (`scripts/load_vocab.py`)
 
-- **Статус:** ожидание ← **следующий шаг**
+- **Статус:** в процессе / ожидание ← **почти готово; ждём место на диске для `concept_ancestor`**
 
 Скрипт `scripts/load_vocab.py` грузит Athena TSV в схему `trn` через `psql \copy` (без лишних Python-зависимостей), с логом в stdout и `logs/load_vocab_YYYYMMDD_HHMMSS.log`.
+
+**Итог прогона** (`logs/load_vocab_20261127_182353.log`): `Loaded: 7`, `Skipped: 5`, `Failed: 1` — в целом vocab load **почти OK**, упал только ancestor из‑за диска.
+
+| Таблица | Статус | Примечание |
+|--------|--------|------------|
+| `concept` | выполнено | COPY 6 475 446 |
+| `concept_relationship` | выполнено | COPY 39 786 214 |
+| `concept_synonym` | выполнено | COPY 2 805 060 |
+| `domain` / `vocabulary` / `concept_class` / `relationship` | выполнено* | см. дубликаты ниже |
+| `drug_strength` | SKIP | уже из SynPUF (2 430 381) |
+| `concept_ancestor` | в процессе / ожидание | **FAIL:** `No space left on device` (COPY оборвался ~на строке 40 981 001) |
+
+\*Мелкие таблицы (`domain`, `vocabulary`, `concept_class`, `relationship`) уже были частично заполнены (smoke-test). Повторная загрузка **без** `--truncate` сделала **APPEND** → сейчас примерно **×2** строк (50→100, 59→118, 433→866, 724→1448). Для чистого состояния: `python3 scripts/load_vocab.py --truncate --tables domain,vocabulary,concept_class,relationship`.
+
+**Блокер `concept_ancestor`:** Postgres — `could not extend file …: No space left on device`. Освободить диск (данные Postgres / WAL / временные файлы), затем догрузить только ancestor, например:
+
+```bash
+python3 scripts/load_vocab.py --truncate --tables concept_ancestor
+```
 
 **Что заполняет `load_vocab.py`:** `concept`, `concept_relationship`, `concept_ancestor`, `concept_class`, `concept_synonym`, `domain`, `relationship`, `vocabulary`. По умолчанию **не** грузит `drug_strength` (уже из SynPUF). Smoke-test мог заранее заполнить мелкие таблицы (`vocabulary` / `domain` / `concept_class` / `relationship`).
 
@@ -384,7 +403,7 @@ SELECT * FROM trn.concept WHERE concept_id = 313217;
 
 ### 19. Создать primary keys / constraints (после загрузки)
 
-- **Статус:** ожидание ← **после Athena (11–14)**
+- **Статус:** ожидание ← **после завершения шага 14 (`concept_ancestor`)**
 
 Выполните соответствующий SQL из DDL CDM 5.3 для PostgreSQL **после** `\copy` (быстрее, чем до загрузки):
 
