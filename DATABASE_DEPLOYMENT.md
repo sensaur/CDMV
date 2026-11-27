@@ -95,58 +95,89 @@ psql -d ohdsi -f sql/ddl/OMOPCDM_postgresql_5.3_ddl.sql
 
 **Следующий шаг:** → **6** (каталог для CSV), затем **7** (скачать CSV).
 
-### 6. Создать каталог для CSV
+### 6. Каталог для CSV (внутри репозитория)
 
 - **Статус:** ожидание ← **сейчас**
 
-```bash
-mkdir -p ~/omop-data/cmsdesynpuf100k && cd ~/omop-data/cmsdesynpuf100k
-```
+Данные кладём **в репозиторий**, не в домашний каталог. Раньше в чеклисте фигурировал путь `~/omop-data/...` — это **home directory** (`~` = `/Users/<you>/` на Mac), а не корень диска `/`.
 
-Для пробы: `~/omop-data/cmsdesynpuf1k` и URL с `cmsdesynpuf1k`.
+Рекомендуемые пути (от корня CDMV):
 
-### 7. Скачать клинические CSV (пример + остальные таблицы)
+| Набор | Путь |
+|-------|------|
+| **100k (по умолчанию)** | `data/cmsdesynpuf100k/` |
+| **1k (опционально, меньше)** | `data/cmsdesynpuf1k/` |
+
+Каталог `data/` в `.gitignore` (скачанные CSV не коммитим). Описание — `data/README.md`. Создавать вручную не обязательно: скрипт шага 7 создаст нужную папку.
+
+### 7. Скачать клинические CSV (скрипт)
 
 - **Статус:** ожидание ← сразу после шага 6
 
 Публичные данные:
 
-- Open Data: `https://synpuf-omop.s3.amazonaws.com/cmsdesynpuf100k/` (и `cmsdesynpuf1k/`) — [registry.opendata.aws/cmsdesynpuf-omop](https://registry.opendata.aws/cmsdesynpuf-omop/)
-- Тот же набор: `https://ohdsi-sample-data.s3.amazonaws.com/cmsdesynpuf100k/`
+- Open Data: `https://synpuf-omop.s3.amazonaws.com/cmsdesynpuf1k/` и `.../cmsdesynpuf100k/` — [registry.opendata.aws/cmsdesynpuf-omop](https://registry.opendata.aws/cmsdesynpuf-omop/)
+- Тот же набор 100k: `https://ohdsi-sample-data.s3.amazonaws.com/cmsdesynpuf100k/`
 
-Пример одного файла:
+Из корня репозитория CDMV:
+
+```bash
+# 100k (default) → data/cmsdesynpuf100k/
+python3 scripts/download_synpuf.py
+
+# опционально 1k (меньше) → data/cmsdesynpuf1k/
+python3 scripts/download_synpuf.py --dataset cmsdesynpuf1k
+
+# перекачать заново; опционально сразу распаковать
+python3 scripts/download_synpuf.py --force --extract
+```
+
+Скрипт сам листит bucket и качает сжатые CSV (для **100k** — `*.csv.gz`; для **1k** на `synpuf-omop` — в основном `CDM_*.csv.bz2`). Уже скачанные файлы пропускает, пока не передать `--force`.
+
+Вручную одним файлом (если нужно):
 
 ```bash
 curl -LO https://synpuf-omop.s3.amazonaws.com/cmsdesynpuf100k/person.csv.gz
+# сохранить в data/cmsdesynpuf100k/
 ```
 
-Скачайте так же остальные таблицы из листинга bucket, в т.ч.:  
-`care_site`, `person`, `visit_occurrence`, `condition_occurrence`, `drug_exposure`, `procedure_occurrence`, `observation`, `measurement`, `observation_period`, `payer_plan_period`, `provider`, `location`, `death`, `device_exposure`, `condition_era`, `drug_era`, …  
+**Диск (порядок величин):** клинические CSV 100k сжатые ≈ **0,9 GB**; после распаковки — несколько GB. Набор 1k — заметно меньше. Словари Athena — ещё отдельно.
 
-**Диск (порядок величин):** клинические CSV 100k сжатые ≈ **0,9 GB**; после распаковки — несколько GB. Словари Athena — ещё отдельно.
-
-### 8. Распаковать CSV (`gunzip`)
+### 8. Распаковать CSV (`gunzip` / `bunzip2`)
 
 - **Статус:** ожидание
 
+Если не использовали `--extract` у скрипта:
+
 ```bash
-gunzip -k person.csv.gz
-# аналогично для остальных *.csv.gz
+# 100k (.csv.gz)
+cd data/cmsdesynpuf100k && gunzip -k *.csv.gz
+
+# 1k (.csv.bz2) — пример
+cd data/cmsdesynpuf1k && bunzip2 -k CDM_PERSON.csv.bz2
 ```
+
+Для `\copy` нужны уже распакованные `.csv`.
 
 ### 9. Загрузить `person` через `\copy`
 
 - **Статус:** ожидание
 
 ```bash
-psql -d ohdsi -c "\copy trn.person FROM '~/omop-data/cmsdesynpuf100k/person.csv' CSV HEADER"
+# после распаковки 100k (default)
+psql -d ohdsi -c "\copy trn.person FROM 'data/cmsdesynpuf100k/person.csv' CSV HEADER"
+
+# или 1k (имя файла на S3 — CDM_PERSON.csv)
+psql -d ohdsi -c "\copy trn.person FROM 'data/cmsdesynpuf1k/CDM_PERSON.csv' CSV HEADER"
 ```
+
+(Пути относительно корня репозитория, если `psql` запускаете оттуда; иначе укажите абсолютный путь.)
 
 ### 10. Загрузить остальные клинические таблицы через `\copy`
 
 - **Статус:** ожидание
 
-Повторите `\copy` для каждой скачанной таблицы (те же пути и схема).  
+Повторите `\copy` для каждой скачанной таблицы (те же пути под `data/` и схема `trn`).  
 Если ошибка по колонкам: имена в старых CSV иногда чуть отличаются от свежего DDL — смотрите заголовок CSV и задайте явный список колонок (как в скриптах OHDSI). Цикл можно обернуть в маленький Python-скрипт.
 
 ### 11. Зарегистрироваться на Athena
@@ -162,7 +193,7 @@ psql -d ohdsi -c "\copy trn.person FROM '~/omop-data/cmsdesynpuf100k/person.csv'
 
 - **Статус:** ожидание
 
-Выберите и скачайте пакет словарей (стандартный набор для запросов курса к `concept` и связям). Сохраните архив рядом с данными, например в `~/omop-data/vocab/`.
+Выберите и скачайте пакет словарей (стандартный набор для запросов курса к `concept` и связям). Сохраните архив рядом с данными, например в `data/vocab/` (тоже под `data/`, не коммитится).
 
 ### 13. Распаковать TSV словарей
 
@@ -177,7 +208,7 @@ psql -d ohdsi -c "\copy trn.person FROM '~/omop-data/cmsdesynpuf100k/person.csv'
 Пример формата:
 
 ```bash
-psql -d ohdsi -c "\copy trn.concept FROM '~/omop-data/vocab/CONCEPT.csv' DELIMITER E'\t' CSV HEADER"
+psql -d ohdsi -c "\copy trn.concept FROM 'data/vocab/CONCEPT.csv' DELIMITER E'\t' CSV HEADER"
 ```
 
 Повторите для остальных vocab-таблиц той же схемы (`concept_relationship`, `vocabulary`, `domain`, `concept_class`, … — по составу вашей выгрузки).

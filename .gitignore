@@ -1,0 +1,12 @@
+# Downloaded OMOP / SynPUF data (keep data/README.md tracked)
+data/**
+!data/README.md
+
+# Python
+scripts/__pycache__/
+**/__pycache__/
+*.py[cod]
+
+# macOS / IDE noise
+.DS_Store
+.idea/
