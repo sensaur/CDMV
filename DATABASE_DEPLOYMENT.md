@@ -93,7 +93,7 @@ psql -d ohdsi -f sql/ddl/OMOPCDM_postgresql_5.3_ddl.sql
 
 Индексы и PK **не** создавайте сейчас — это шаги 19–20 после загрузки данных (статус там по-прежнему `ожидание`).
 
-**Следующий шаг:** → **9–10** (загрузка CSV скриптом `scripts/load_synpuf.py`).
+**Следующий шаг:** → **11–14** (словари Athena), затем **19–20** (PK / constraints / индексы).
 
 ### 6. Каталог для CSV (внутри репозитория)
 
@@ -165,9 +165,31 @@ cd data/cmsdesynpuf1k && bunzip2 -k CDM_PERSON.csv.bz2
 
 ### 9–10. Загрузить клинические CSV (`scripts/load_synpuf.py`)
 
-- **Статус:** в процессе ← **перезапуск после фикса маппинга колонок**
+- **Статус:** выполнено ← **17/17 OK** (`cmsdesynpuf100k` → `trn.*`)
 
-Скачивание и распаковка (**шаги 7–8**) уже **выполнены**. Дальше — загрузка всех `*.csv` из `data/cmsdesynpuf100k/` в схему `trn` через скрипт (внутри — `psql \copy`, без лишних Python-зависимостей).
+Скачивание и распаковка (**шаги 7–8**) уже были **выполнены**. Загрузка всех `*.csv` из `data/cmsdesynpuf100k/` в схему `trn` через скрипт (внутри — `psql \copy`, без лишних Python-зависимостей).
+
+**Итог загрузки:** `Loaded: 17`, `Skipped: 0`, `Failed: 0` (лог `logs/load_synpuf_20261127_174446.log`). Маппинг колонок (header ∩ DDL) отработал; ранее падавшие 8 таблиц тоже OK.
+
+| CSV → `trn.*` | COPY rows |
+|---------------|----------:|
+| care_site | 320 545 |
+| condition_era | 9 788 262 |
+| condition_occurrence | 12 695 221 |
+| death | 4 635 |
+| device_exposure | 202 805 |
+| drug_era | 5 365 324 |
+| drug_exposure | 5 423 469 |
+| drug_strength | 2 430 381 |
+| location | 3 185 |
+| measurement | 2 909 229 |
+| observation | 1 655 312 |
+| observation_period | 90 217 |
+| payer_plan_period | 334 751 |
+| person | 100 000 |
+| procedure_occurrence | 11 897 410 |
+| provider | 905 492 |
+| visit_occurrence | 4 785 453 |
 
 **Важно — маппинг колонок:** заголовки SynPUF CSV часто **не совпадают** с полным DDL CDM 5.3 (лишние/отсутствующие поля или другой порядок). `\copy table FROM ... CSV HEADER` **игнорирует имена** в header и кладёт поля **по позиции** — при расхождении это даёт «column … does not exist» или type errors (дата в `*_concept_id`, код в `visit_detail_id`).
 
@@ -178,7 +200,7 @@ cd data/cmsdesynpuf1k && bunzip2 -k CDM_PERSON.csv.bz2
 4. логирует skipped CSV-колонки и table-колонки, оставшиеся NULL;
 5. если в CSV есть лишние колонки (нет в таблице) — грузит через TEMP-таблицу и `INSERT … SELECT` только overlapping columns.
 
-Из корня репозитория CDMV:
+Из корня репозитория CDMV (повтор / перезагрузка при необходимости):
 
 ```bash
 # все CSV → trn.*; лог в stdout и logs/load_synpuf_YYYYMMDD_HHMMSS.log
@@ -187,7 +209,7 @@ python3 scripts/load_synpuf.py
 # чистая перезагрузка (TRUNCATE перед каждой таблицей)
 python3 scripts/load_synpuf.py --truncate
 
-# только ранее упавшие таблицы
+# только выбранные таблицы
 python3 scripts/load_synpuf.py --truncate --tables condition_occurrence,device_exposure,drug_era,drug_exposure,measurement,observation,payer_plan_period,procedure_occurrence
 
 # остановиться на первой ошибке
@@ -217,17 +239,11 @@ python3 scripts/load_synpuf.py --data-dir data/cmsdesynpuf1k --dbname ohdsi --sc
 psql -d ohdsi -c "\copy trn.person (person_id, gender_concept_id, year_of_birth, ...) FROM 'data/cmsdesynpuf100k/person.csv' CSV HEADER"
 ```
 
-**Сейчас:** перезапустите загрузку после фикса:
-
-```bash
-python3 scripts/load_synpuf.py --truncate
-# или только failed:
-python3 scripts/load_synpuf.py --truncate --tables condition_occurrence,device_exposure,drug_era,drug_exposure,measurement,observation,payer_plan_period,procedure_occurrence
-```
+**Следующий шаг:** → **11–14** (Athena vocabularies), затем **19–20** (PK / constraints / индексы). Опциональные проверки: **15–18**.
 
 ### 11. Зарегистрироваться на Athena
 
-- **Статус:** ожидание
+- **Статус:** ожидание ← **следующий блок**
 
 Клинические CSV **не содержат** полный `CONCEPT` / `CONCEPT_RELATIONSHIP`.  
 Регистрация: [athena.ohdsi.org](https://athena.ohdsi.org/). Стандартные vocabularies — бесплатно; часть (например CPT4) требует лицензии / UMLS API key для описаний.
@@ -298,15 +314,24 @@ SELECT * FROM trn.concept WHERE concept_id = 313217;
 
 ### 19. Создать primary keys / constraints (после загрузки)
 
-- **Статус:** ожидание
+- **Статус:** ожидание ← **после Athena (11–14)**
 
-Выполните соответствующий SQL из DDL CDM 5.3 для PostgreSQL **после** `\copy` (быстрее, чем до загрузки).
+Выполните соответствующий SQL из DDL CDM 5.3 для PostgreSQL **после** `\copy` (быстрее, чем до загрузки):
+
+```bash
+psql -d ohdsi -f sql/ddl/OMOPCDM_postgresql_5.3_primary_keys.sql
+psql -d ohdsi -f sql/ddl/OMOPCDM_postgresql_5.3_constraints.sql
+```
 
 ### 20. Создать индексы CDM (после загрузки)
 
-- **Статус:** ожидание
+- **Статус:** ожидание ← **после шага 19**
 
-Аналогично — индексы из пакета DDL 5.3 применяйте **после** данных.
+Аналогично — индексы из пакета DDL 5.3 применяйте **после** данных:
+
+```bash
+psql -d ohdsi -f sql/ddl/OMOPCDM_postgresql_5.3_indices.sql
+```
 
 ### 21. Зафиксировать итог развёртывания
 
