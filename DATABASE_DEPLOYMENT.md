@@ -12,6 +12,21 @@ SELECT * FROM trn.concept WHERE concept_id = 313217;
 
 Для учёбы можно начать с набора **1k** (`cmsdesynpuf1k`) вместо **100k** — меньше диск и время. Версия CDM: **5.3.x** (как в OHDSI-in-a-Box); индексы/PK — **после** загрузки данных.
 
+## Сброс / начать с нуля
+
+Чтобы заново прогнать весь чеклист с пустой базой (схема `trn` уйдёт вместе с БД):
+
+```bash
+psql -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'ohdsi' AND pid <> pg_backend_pid();"
+```
+
+```bash
+psql -d postgres -c "DROP DATABASE IF EXISTS ohdsi;"
+psql -d postgres -c "CREATE DATABASE ohdsi;"
+```
+
+Дальше — с шага **2** (создать схему `trn`), либо с шага **1**, если базу ещё не создавали.
+
 ## Легенда статусов
 
 | Статус | Значение |
@@ -128,10 +143,10 @@ psql -d ohdsi -f sql/ddl/OMOPCDM_postgresql_5.3_ddl.sql
 python3 scripts/download_synpuf.py
 
 # опционально 1k (меньше) → data/cmsdesynpuf1k/
-python3 scripts/download_synpuf.py --dataset cmsdesynpuf1k
+# python3 scripts/download_synpuf.py --dataset cmsdesynpuf1k
 
 # перекачать заново; опционально сразу распаковать
-python3 scripts/download_synpuf.py --force --extract
+# python3 scripts/download_synpuf.py --force --extract
 ```
 
 Скрипт сам листит bucket и качает сжатые CSV (для **100k** — `*.csv.gz`; для **1k** на `synpuf-omop` — в основном `CDM_*.csv.bz2`). Уже скачанные файлы пропускает, пока не передать `--force`.
@@ -209,16 +224,16 @@ cd data/cmsdesynpuf1k && bunzip2 -k CDM_PERSON.csv.bz2
 python3 scripts/load_synpuf.py
 
 # чистая перезагрузка (TRUNCATE перед каждой таблицей)
-python3 scripts/load_synpuf.py --truncate
+# python3 scripts/load_synpuf.py --truncate
 
 # только выбранные таблицы
-python3 scripts/load_synpuf.py --truncate --tables condition_occurrence,device_exposure,drug_era,drug_exposure,measurement,observation,payer_plan_period,procedure_occurrence
+# python3 scripts/load_synpuf.py --truncate --tables condition_occurrence,device_exposure,drug_era,drug_exposure,measurement,observation,payer_plan_period,procedure_occurrence
 
 # остановиться на первой ошибке
-python3 scripts/load_synpuf.py --fail-fast
+# python3 scripts/load_synpuf.py --fail-fast
 
 # другой каталог / БД / схема
-python3 scripts/load_synpuf.py --data-dir data/cmsdesynpuf1k --dbname ohdsi --schema trn
+# python3 scripts/load_synpuf.py --data-dir data/cmsdesynpuf1k --dbname ohdsi --schema trn
 ```
 
 Поведение:
@@ -322,16 +337,16 @@ python3 scripts/load_vocab.py --truncate --tables concept_ancestor
 python3 scripts/load_vocab.py
 
 # чистая перезагрузка vocab-таблиц (drug_strength по-прежнему защищена)
-python3 scripts/load_vocab.py --truncate
+# python3 scripts/load_vocab.py --truncate
 
 # перезаписать и drug_strength из Athena (осторожно: сотрёт SynPUF-версию)
-python3 scripts/load_vocab.py --truncate --truncate-vocab
+# python3 scripts/load_vocab.py --truncate --truncate-vocab
 
 # только выбранные таблицы
-python3 scripts/load_vocab.py --truncate --tables concept,concept_relationship,vocabulary
+# python3 scripts/load_vocab.py --truncate --tables concept,concept_relationship,vocabulary
 
 # остановиться на первой ошибке
-python3 scripts/load_vocab.py --fail-fast
+# python3 scripts/load_vocab.py --fail-fast
 ```
 
 Поведение:
