@@ -10,7 +10,7 @@
 SELECT * FROM trn.concept WHERE concept_id = 313217;
 ```
 
-Все команды — из корня репозитория CDMV. Полный бэкап прежнего чеклиста: [`DATABASE_DEPLOYMENT.full.md`](DATABASE_DEPLOYMENT.full.md).
+Все команды — из корня репозитория CDMV. По умолчанию: БД `ohdsi`, схема `trn`, SynPUF `data/cmsdesynpuf100k/`, vocab `data/vocab/`.
 
 Статусы: `ожидание` · `в процессе` · `выполнено` — обновляйте по ходу.
 
@@ -19,6 +19,8 @@ SELECT * FROM trn.concept WHERE concept_id = 313217;
 ## 0. Сброс (опционально)
 
 - **Статус:** ожидание
+
+Чтобы начать с пустой БД (схема `trn` уйдёт вместе с ней):
 
 ```bash
 psql -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'ohdsi' AND pid <> pg_backend_pid();"
@@ -50,11 +52,11 @@ psql -d ohdsi -c "CREATE SCHEMA trn;"
 psql -d ohdsi -f sql/ddl/OMOPCDM_postgresql_5.3_ddl.sql
 ```
 
-## 3. SynPUF: скачать и распаковать
+## 3. SynPUF: скачать и распаковать (если ещё нет данных)
 
 - **Статус:** ожидание
 
-→ `data/cmsdesynpuf100k/` (~0,9 GB сжатые; каталог `data/` в `.gitignore`).
+Нужны распакованные `*.csv` в `data/cmsdesynpuf100k/` (~0,9 GB сжатые; `data/` в `.gitignore`). Если каталог уже заполнен — пропустите шаг.
 
 ```bash
 python3 scripts/download_synpuf.py --extract
@@ -76,11 +78,13 @@ python3 scripts/load_synpuf.py
 
 Скачайте стандартные vocabularies с [athena.ohdsi.org](https://athena.ohdsi.org/) и распакуйте TSV в `data/vocab/` (`CONCEPT.csv`, `CONCEPT_RELATIONSHIP.csv`, `CONCEPT_ANCESTOR.csv`, …).
 
+CPT4 без UMLS/лицензии обычно не попадает в полный `CONCEPT` — это нормально для учебного прогона; часть FK на шаге 8 может упасть.
+
 ## 6. Vocab: загрузить → `trn`
 
 - **Статус:** ожидание
 
-`drug_strength` по умолчанию SKIP (уже из SynPUF). Для PK/FK нужен полный vocab, включая `concept_ancestor` (крупный файл — нужен свободный диск).
+Полная загрузка mapped Athena-файлов. `drug_strength` по умолчанию **SKIP**, если таблица уже заполнена SynPUF. Файлы вроде `CONCEPT_CPT4.csv` скрипт пропускает (`SKIP`). Нужен свободный диск под `concept_ancestor`.
 
 ```bash
 python3 scripts/load_vocab.py
@@ -94,32 +98,44 @@ python3 scripts/load_vocab.py
 psql -d ohdsi -c "GRANT USAGE ON SCHEMA trn TO postgres; GRANT SELECT ON ALL TABLES IN SCHEMA trn TO postgres; ALTER DEFAULT PRIVILEGES IN SCHEMA trn GRANT SELECT ON TABLES TO postgres;"
 ```
 
-## 8. Primary keys и constraints
+## 8. Primary keys
 
 - **Статус:** ожидание
 
-Только после полной загрузки (включая vocab). FK упадут без полного `concept` / `concept_ancestor`.
+Только после загрузки данных (включая vocab).
 
 ```bash
 psql -d ohdsi -f sql/ddl/OMOPCDM_postgresql_5.3_primary_keys.sql
 ```
 
+## 9. Constraints (FK)
+
+- **Статус:** ожидание
+
+Без CPT4 (и при неполном vocab) часть FK **ожидаемо** падает — для курса это нормально; PK и основные таблицы уже на месте.
+
 ```bash
 psql -d ohdsi -f sql/ddl/OMOPCDM_postgresql_5.3_constraints.sql
 ```
 
-## 9. Индексы
+## 10. Индексы (опционально)
 
 - **Статус:** ожидание
+
+Опционально и долго на полном 100k + vocab. Можно пропустить для учёбы; ускоряет тяжёлые запросы.
 
 ```bash
 psql -d ohdsi -f sql/ddl/OMOPCDM_postgresql_5.3_indices.sql
 ```
 
-## 10. Проверка
+## 11. Проверка
 
 - **Статус:** ожидание
 
 ```bash
-psql -d ohdsi -c "SET search_path TO trn; SELECT COUNT(*) FROM person; SELECT * FROM concept WHERE concept_id = 313217;"
+psql -d ohdsi -c "SET search_path TO trn; SELECT COUNT(*) FROM person;"
+```
+
+```bash
+psql -d ohdsi -c "SELECT * FROM trn.concept WHERE concept_id = 313217;"
 ```

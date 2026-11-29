@@ -1,23 +1,11 @@
 # OMOP DeSynPUF CSV data (local, not committed)
 
-Clinical CSV files are downloaded into this tree and ignored by git.
+Clinical CSV files live under this tree and are ignored by git. Default set: **100k** → `data/cmsdesynpuf100k/` (~0.9 GB compressed, `*.csv.gz`).
 
-| Dataset | Path | Notes |
-|---------|------|--------|
-| **100k (default)** | `data/cmsdesynpuf100k/` | Larger (~0.9 GB compressed); `*.csv.gz` |
-| **1k (optional)** | `data/cmsdesynpuf1k/` | Smaller; on S3 these are mostly `CDM_*.csv.bz2` |
-
-Download with:
+From repo root (download + decompress for `\copy`):
 
 ```bash
-# from repo root — 100k (default)
-python3 scripts/download_synpuf.py
-
-# optional 1k (smaller)
-python3 scripts/download_synpuf.py --dataset cmsdesynpuf1k
-
-# re-download and optionally decompress
-python3 scripts/download_synpuf.py --force --extract
+python3 scripts/download_synpuf.py --extract
 ```
 
-Keep files compressed until `\copy`, or pass `--extract` / run `gunzip` / `bunzip2` later (see `DATABASE_DEPLOYMENT.md`).
+Vocab dumps from Athena go in `data/vocab/` (also gitignored). Full deploy flow: [`../DATABASE_DEPLOYMENT.md`](../DATABASE_DEPLOYMENT.md).

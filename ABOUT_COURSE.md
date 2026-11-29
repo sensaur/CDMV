@@ -5,7 +5,7 @@ This course is based on the OMOP CDM and Standardised Vocabularies workshop offe
 
 The course will then move on to understanding the OMOP Vocabularies, as it's it is important to understand how the vocabulary is used in examples prior to moving on to the OMOP Common Data Model (CDM). The final section of the course will explain in detail the layout of the CDM as well as some key concepts such as era logic.
 
-The course contains exercises to test your understanding. We recommend you to use OHDSI-in-a-Box to go along with these exercises. Refer to the OHDSI-in-a-Box course for more information on how to set up your personal CDM environment.
+The course contains exercises to test your understanding. For this repository, set up a local Postgres OMOP CDM (schema `trn`) using [`DATABASE_DEPLOYMENT.md`](DATABASE_DEPLOYMENT.md). The original course materials also refer to OHDSI-in-a-Box as an alternative environment.
 
 ## Course prerequisite
 

@@ -2,7 +2,7 @@
 
 ## Database Schemas
 
-Throughout this course we will query a database with synthetic data in the OMOP CDM using OHDSI-in-a-Box.
+Throughout this course we will query a database with synthetic data in the OMOP CDM. Locally in this repo that is Postgres schema `trn` (see [`DATABASE_DEPLOYMENT.md`](DATABASE_DEPLOYMENT.md)); the original course used OHDSI-in-a-Box.
 
 The database in OHDSI-in-a-Box contains multiple schemas, one for each data source. Schemas are analogous to directories at the operating system level, except that schemas cannot be nested. There are several reasons why one might want to use schemas.
 
